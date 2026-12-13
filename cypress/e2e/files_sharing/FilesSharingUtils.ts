@@ -3,7 +3,7 @@
  * SPDX-License-Identifier: AGPL-3.0-or-later
  */
 /* eslint-disable jsdoc/require-jsdoc */
-import { closeSidebar, triggerActionForFile } from '../files/FilesUtils'
+import { triggerActionForFile } from '../files/FilesUtils'
 
 export interface ShareSetting {
 	read: boolean
@@ -33,9 +33,6 @@ export function createShare(fileName: string, username: string, shareSettings: P
 	cy.get('[data-cy-files-sharing-share-editor-action="save"]').click({ scrollBehavior: 'nearest' })
 	// wait for the share to be created before editing it
 	cy.wait('@createShare')
-	// reopen the sidebar so the share list is freshly loaded
-	closeSidebar()
-
 	updateShare(fileName, 0, shareSettings)
 }
 
