@@ -13,6 +13,40 @@ import 'cypress-if'
 import 'cypress-wait-until'
 addCommands()
 
+/**
+ * Same as the `login` of @nextcloud/cypress, but checks the login result and retries.
+ * A late response to a request of the previous page (e.g. a preview served by the files
+ * service worker) can set a new session cookie between fetching the CSRF token and posting
+ * the login form. The login then fails the CSRF check and the session validation gets a 401.
+ *
+ * @param user the user to log in
+ * @param attempts the number of login attempts left
+ */
+const tryLogin = (user: User, attempts = 3) => {
+	cy.request('/csrftoken').then(({ body }) => cy.request({
+		method: 'POST',
+		url: '/login',
+		body: { user: user.userId, password: user.password, requesttoken: body.token },
+		headers: {
+			'Content-Type': 'application/x-www-form-urlencoded',
+			Origin: (Cypress.config('baseUrl') ?? '').replace('index.php/', ''),
+		},
+		followRedirect: false,
+	})).then(({ headers }) => {
+		// a failed login redirects back to the login form
+		if (attempts > 1 && String(headers.location).includes('/login')) {
+			tryLogin(user, attempts - 1)
+		}
+	})
+}
+Cypress.Commands.overwrite('login', (_login, user: User) => {
+	cy.session(user, () => tryLogin(user), {
+		validate() {
+			cy.request('/apps/files').its('status').should('eq', 200)
+		},
+	})
+})
+
 const url = (Cypress.config('baseUrl') || '').replace(/\/index.php\/?$/g, '')
 Cypress.env('baseUrl', url)
 
